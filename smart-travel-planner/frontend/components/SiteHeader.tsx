@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { HistoryIcon, PlaneIcon, SearchIcon } from "./icons";
+import { HistoryIcon, MapIcon, PlaneIcon, SearchIcon } from "./icons";
 
 const links = [
   { href: "/", label: "Search", icon: SearchIcon },
+  { href: "/itineraries", label: "Itineraries", icon: MapIcon },
   { href: "/history", label: "History", icon: HistoryIcon },
 ];
 
@@ -39,10 +40,12 @@ export default function SiteHeader({ variant = "light" }: { variant?: "light" | 
               <Link
                 key={href}
                 href={href}
-                className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium transition ${tone}`}
+                aria-label={label}
+                className={`inline-flex items-center gap-2 rounded-full px-3 py-2 text-sm font-medium transition sm:px-4 ${tone}`}
               >
                 <Icon width={16} height={16} />
-                {label}
+                {/* Icons only on phones, so three links fit next to the logo. */}
+                <span className="hidden sm:inline">{label}</span>
               </Link>
             );
           })}

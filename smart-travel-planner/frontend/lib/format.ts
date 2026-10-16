@@ -70,3 +70,8 @@ export function timeAgo(value: string) {
   if (days < 7) return `${Math.floor(days)}d ago`;
   return new Date(value).toLocaleDateString("en-US", { month: "short", day: "numeric" });
 }
+
+/** 330 -> "5h 30m" */
+export function formatMinutes(total: number) {
+  return `${Math.floor(total / 60)}h ${total % 60}m`;
+}

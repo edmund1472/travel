@@ -11,12 +11,16 @@ import org.springframework.web.client.RestClientResponseException;
 import travelplanner.exception.InvalidSearchException;
 import travelplanner.exception.UpstreamServiceException;
 import travelplanner.model.FlightResult;
+import travelplanner.model.FlightSegment;
+import travelplanner.model.Layover;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.net.SocketTimeoutException;
+import java.net.URLEncoder;
 import java.net.http.HttpTimeoutException;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -103,8 +107,9 @@ public class FlightService {
         }
 
         List<FlightResult> results = new ArrayList<>();
-        parseFlightGroup(root.get("best_flights"), results);
-        parseFlightGroup(root.get("other_flights"), results);
+        String bookingUrl = bookingUrl(root, departure, arrival, date);
+        parseFlightGroup(root.get("best_flights"), bookingUrl, results);
+        parseFlightGroup(root.get("other_flights"), bookingUrl, results);
         return results;
     }
 
@@ -144,6 +149,7 @@ public class FlightService {
 
     private void parseFlightGroup(
             JsonNode flightGroup,
+            String bookingUrl,
             List<FlightResult> results
     ) {
 
@@ -159,68 +165,95 @@ public class FlightService {
                 continue;
             }
 
-            JsonNode firstFlight = flights.get(0);
-            JsonNode lastFlight = flights.get(flights.size() - 1);
+            List<FlightSegment> segments = new ArrayList<>();
+            for (JsonNode flight : flights) {
+                segments.add(parseSegment(flight));
+            }
 
-            String id = firstFlight
-                    .path("flight_number")
-                    .asText();
+            List<Layover> layovers = new ArrayList<>();
+            for (JsonNode layover : itinerary.path("layovers")) {
+                layovers.add(new Layover(
+                        layover.path("id").asText(),
+                        layover.path("name").asText(),
+                        formatDuration(layover.path("duration").asInt()),
+                        layover.path("overnight").asBoolean(false)
+                ));
+            }
 
-            String airline = firstFlight
-                    .path("airline")
-                    .asText();
+            FlightSegment first = segments.getFirst();
+            FlightSegment last = segments.getLast();
 
-            String airlineLogo = firstFlight
-                    .path("airline_logo")
-                    .asText();
+            String flightNumbers = String.join(" · ", segments.stream().map(FlightSegment::flightNumber).toList());
 
-            String departure = firstFlight
-                    .path("departure_airport")
-                    .path("id")
-                    .asText();
+            // Flight numbers plus departure time uniquely identify an itinerary within a search.
+            String id = (String.join("-", segments.stream().map(FlightSegment::flightNumber).toList())
+                    + "-" + first.departureTime()).replaceAll("[^A-Za-z0-9-]", "");
 
-            String arrival = lastFlight
-                    .path("arrival_airport")
-                    .path("id")
-                    .asText();
+            JsonNode emissions = itinerary.path("carbon_emissions");
 
-            String departureTime = firstFlight
-                    .path("departure_airport")
-                    .path("time")
-                    .asText();
-
-            String arrivalTime = lastFlight
-                    .path("arrival_airport")
-                    .path("time")
-                    .asText();
-
-            int totalDuration = itinerary
-                    .path("total_duration")
-                    .asInt();
-
-            String duration = formatDuration(totalDuration);
-
-            int stops = flights.size() - 1;
-
-            double price = itinerary
-                    .path("price")
-                    .asDouble();
-
-            FlightResult result = new FlightResult(
+            results.add(new FlightResult(
                     id,
-                    airline,
-                    airlineLogo,
-                    departure,
-                    arrival,
-                    departureTime,
-                    arrivalTime,
-                    duration,
-                    stops,
-                    price
-            );
-
-            results.add(result);
+                    flightNumbers,
+                    first.airline(),
+                    first.airlineLogo(),
+                    first.departureAirport(),
+                    last.arrivalAirport(),
+                    first.departureTime(),
+                    last.arrivalTime(),
+                    formatDuration(itinerary.path("total_duration").asInt()),
+                    segments.size() - 1,
+                    itinerary.path("price").asDouble(),
+                    segments,
+                    layovers,
+                    gramsToKg(emissions.path("this_flight")),
+                    gramsToKg(emissions.path("typical_for_this_route")),
+                    bookingUrl
+            ));
         }
+    }
+
+    private FlightSegment parseSegment(JsonNode flight) {
+
+        List<String> amenities = new ArrayList<>();
+        for (JsonNode extension : flight.path("extensions")) {
+            amenities.add(extension.asText());
+        }
+
+        JsonNode from = flight.path("departure_airport");
+        JsonNode to = flight.path("arrival_airport");
+
+        return new FlightSegment(
+                flight.path("airline").asText(),
+                flight.path("airline_logo").asText(),
+                flight.path("flight_number").asText(),
+                from.path("id").asText(),
+                from.path("name").asText(),
+                from.path("time").asText(),
+                to.path("id").asText(),
+                to.path("name").asText(),
+                to.path("time").asText(),
+                formatDuration(flight.path("duration").asInt()),
+                flight.path("airplane").asText(),
+                flight.path("travel_class").asText(),
+                flight.path("legroom").asText(),
+                flight.path("overnight").asBoolean(false),
+                flight.path("often_delayed_by_over_30_min").asBoolean(false),
+                amenities
+        );
+    }
+
+    /** SerpAPI only links to the whole search, not a single itinerary, so this opens Google Flights for the route. */
+    private static String bookingUrl(JsonNode root, String departure, String arrival, LocalDate date) {
+        String fromSerpApi = root.path("search_metadata").path("google_flights_url").asText("");
+        if (!fromSerpApi.isBlank()) {
+            return fromSerpApi;
+        }
+        String query = "Flights from " + departure + " to " + arrival + " on " + date + " one way";
+        return "https://www.google.com/travel/flights?q=" + URLEncoder.encode(query, StandardCharsets.UTF_8);
+    }
+
+    private static Integer gramsToKg(JsonNode grams) {
+        return grams.isNumber() ? Math.round(grams.asInt() / 1000f) : null;
     }
 
     private String formatDuration(int minutes) {

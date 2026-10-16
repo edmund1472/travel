@@ -1,6 +1,8 @@
 /* eslint-disable @next/next/no-img-element -- airline logos come from arbitrary SerpAPI hosts */
+import Link from "next/link";
 import type { Flight } from "@/lib/api";
 import { cityFor } from "@/lib/airports";
+import { flightUrl, rememberFlight } from "@/lib/flightStore";
 import { dayOffset, formatPrice, formatTime, stopsLabel } from "@/lib/format";
 import { PlaneIcon } from "./icons";
 
@@ -44,7 +46,7 @@ export default function FlightCard({ flight, badges = [] }: { flight: Flight; ba
           </div>
           <div className="min-w-0">
             <p className="truncate text-sm font-semibold text-slate-900">{flight.airline}</p>
-            {flight.id && <p className="text-xs text-slate-400">{flight.id}</p>}
+            {flight.flightNumbers && <p className="truncate text-xs text-slate-400">{flight.flightNumbers}</p>}
           </div>
         </div>
 
@@ -72,6 +74,9 @@ export default function FlightCard({ flight, badges = [] }: { flight: Flight; ba
             </div>
             <span className={`text-xs font-medium ${flight.stops === 0 ? "text-emerald-600" : "text-amber-600"}`}>
               {stopsLabel(flight.stops)}
+              {flight.layovers?.length > 0 && (
+                <span className="font-normal text-slate-400"> · {flight.layovers.map((l) => l.airport).join(", ")}</span>
+              )}
             </span>
           </div>
 
@@ -92,12 +97,13 @@ export default function FlightCard({ flight, badges = [] }: { flight: Flight; ba
             <p className="text-2xl font-bold tracking-tight text-slate-900">{formatPrice(flight.price)}</p>
             <p className="text-xs text-slate-500">one way</p>
           </div>
-          <button
-            type="button"
+          <Link
+            href={flightUrl(flight)}
+            onClick={() => rememberFlight(flight)}
             className="rounded-xl bg-slate-900 px-5 py-2 text-sm font-semibold text-white transition hover:bg-indigo-600"
           >
             Select
-          </button>
+          </Link>
         </div>
       </div>
     </article>

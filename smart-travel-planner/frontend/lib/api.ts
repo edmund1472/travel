@@ -1,7 +1,36 @@
 export const API_BASE = "http://localhost:8081";
 
+export interface FlightSegment {
+  airline: string;
+  airlineLogo: string;
+  flightNumber: string;
+  departureAirport: string;
+  departureAirportName: string;
+  departureTime: string;
+  arrivalAirport: string;
+  arrivalAirportName: string;
+  arrivalTime: string;
+  duration: string;
+  airplane: string;
+  travelClass: string;
+  legroom: string;
+  overnight: boolean;
+  oftenDelayed: boolean;
+  amenities: string[];
+}
+
+export interface Layover {
+  airport: string;
+  airportName: string;
+  duration: string;
+  overnight: boolean;
+}
+
 export interface Flight {
+  /** Unique within a search: flight numbers + departure time. */
   id: string;
+  /** Display string, e.g. "AA 100 · AA 2201". */
+  flightNumbers: string;
   airline: string;
   airlineLogo: string;
   departure: string;
@@ -11,6 +40,25 @@ export interface Flight {
   duration: string;
   stops: number;
   price: number;
+  segments: FlightSegment[];
+  layovers: Layover[];
+  emissionsKg: number | null;
+  typicalEmissionsKg: number | null;
+  bookingUrl: string;
+}
+
+export interface ItineraryFlight {
+  /** Row id inside the itinerary (used to remove it), not the flight's own id. */
+  id: number;
+  addedAt: string;
+  flight: Flight;
+}
+
+export interface Itinerary {
+  id: number;
+  name: string;
+  createdAt: string;
+  flights: ItineraryFlight[];
 }
 
 export interface SavedSearch {
@@ -92,4 +140,37 @@ export function resultsUrl(search: Pick<NewSearch, "homeAirport" | "destinations
     tripDuration: search.tripDuration ?? "",
     allowLayovers: String(search.allowLayovers),
   }).toString()}`;
+}
+
+async function send<T>(path: string, init: RequestInit, fallback: string): Promise<T> {
+  const response = await fetch(`${API_BASE}${path}`, {
+    ...init,
+    headers: init.body ? { "Content-Type": "application/json" } : undefined,
+  });
+  if (!response.ok) throw await toApiError(response, fallback);
+  return response.status === 204 ? (undefined as T) : response.json();
+}
+
+export function listItineraries() {
+  return send<Itinerary[]>("/api/itineraries", {}, "Couldn't load your itineraries");
+}
+
+export function createItinerary(name: string) {
+  return send<Itinerary>("/api/itineraries", { method: "POST", body: JSON.stringify({ name }) }, "Couldn't create the itinerary");
+}
+
+export function renameItinerary(id: number, name: string) {
+  return send<Itinerary>(`/api/itineraries/${id}`, { method: "PUT", body: JSON.stringify({ name }) }, "Couldn't rename the itinerary");
+}
+
+export function deleteItinerary(id: number) {
+  return send<void>(`/api/itineraries/${id}`, { method: "DELETE" }, "Couldn't delete the itinerary");
+}
+
+export function addFlightToItinerary(id: number, flight: Flight) {
+  return send<Itinerary>(`/api/itineraries/${id}/flights`, { method: "POST", body: JSON.stringify(flight) }, "Couldn't add the flight");
+}
+
+export function removeFlightFromItinerary(id: number, itineraryFlightId: number) {
+  return send<Itinerary>(`/api/itineraries/${id}/flights/${itineraryFlightId}`, { method: "DELETE" }, "Couldn't remove the flight");
 }
