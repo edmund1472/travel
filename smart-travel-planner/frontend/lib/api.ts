@@ -63,6 +63,7 @@ export interface Itinerary {
 
 export interface SavedSearch {
   id: number;
+  /** One or more comma-separated airport codes. */
   homeAirport: string;
   destinations: string;
   departDate: string;
@@ -131,15 +132,20 @@ export async function deleteSearch(id: number): Promise<void> {
 }
 
 /** Builds the /results URL for a search so every entry point links the same way. */
-export function resultsUrl(search: Pick<NewSearch, "homeAirport" | "destinations" | "departDate" | "returnDate" | "tripDuration" | "allowLayovers">) {
-  return `/results?${new URLSearchParams({
+export function resultsUrl(
+  search: Pick<NewSearch, "homeAirport" | "destinations" | "departDate" | "returnDate" | "tripDuration" | "allowLayovers">,
+  itineraryId?: number
+) {
+  const params = new URLSearchParams({
     homeAirport: search.homeAirport,
     destinations: search.destinations,
     departDate: search.departDate,
     returnDate: search.returnDate ?? "",
     tripDuration: search.tripDuration ?? "",
     allowLayovers: String(search.allowLayovers),
-  }).toString()}`;
+  });
+  if (itineraryId) params.set("itinerary", String(itineraryId));
+  return `/results?${params.toString()}`;
 }
 
 async function send<T>(path: string, init: RequestInit, fallback: string): Promise<T> {
@@ -149,6 +155,10 @@ async function send<T>(path: string, init: RequestInit, fallback: string): Promi
   });
   if (!response.ok) throw await toApiError(response, fallback);
   return response.status === 204 ? (undefined as T) : response.json();
+}
+
+export function getItinerary(id: number) {
+  return send<Itinerary>(`/api/itineraries/${id}`, {}, "Couldn't load the itinerary");
 }
 
 export function listItineraries() {

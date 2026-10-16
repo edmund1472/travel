@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import NextLegForm from "@/components/NextLegForm";
 import SiteHeader from "@/components/SiteHeader";
 import { AlertIcon, CheckIcon, MapIcon, PencilIcon, PlusIcon, SearchIcon, TrashIcon, XIcon } from "@/components/icons";
 import {
@@ -200,6 +201,8 @@ function ItineraryCard({
 }) {
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(itinerary.name);
+  const [planningNext, setPlanningNext] = useState(false);
+  const last = itinerary.flights.at(-1)?.flight;
   const summary = useMemo(() => summarize(itinerary), [itinerary]);
 
   const saveName = async (event: React.FormEvent) => {
@@ -270,12 +273,16 @@ function ItineraryCard({
         </div>
       </header>
 
-      {itinerary.flights.length === 0 ? (
+      {itinerary.flights.length === 0 && !planningNext ? (
         <div className="flex flex-col items-center gap-3 p-8 text-center text-sm text-slate-500">
-          No flights yet. Open a flight from your search results and add it here.
-          <Link href="/" className="inline-flex items-center gap-1.5 font-semibold text-indigo-600 hover:text-indigo-500">
-            <SearchIcon width={14} height={14} /> Search flights
-          </Link>
+          No flights yet.
+          <button
+            type="button"
+            onClick={() => setPlanningNext(true)}
+            className="inline-flex items-center gap-1.5 font-semibold text-indigo-600 hover:text-indigo-500"
+          >
+            <SearchIcon width={14} height={14} /> Find the first flight
+          </button>
         </div>
       ) : (
         <ol className="p-5">
@@ -289,6 +296,28 @@ function ItineraryCard({
             );
           })}
         </ol>
+      )}
+
+      {/* Next leg: starts where the trip currently ends. */}
+      {(itinerary.flights.length > 0 || planningNext) && (
+        <div className="border-t border-slate-100 p-5">
+          {planningNext ? (
+            <NextLegForm
+              itinerary={itinerary}
+              from={last ? [last.arrival] : []}
+              date={last ? last.arrivalTime.split(" ")[0] : ""}
+              onCancel={() => setPlanningNext(false)}
+            />
+          ) : (
+            <button
+              type="button"
+              onClick={() => setPlanningNext(true)}
+              className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-slate-300 py-2.5 text-sm font-semibold text-slate-600 transition hover:border-indigo-400 hover:bg-indigo-50 hover:text-indigo-700"
+            >
+              <PlusIcon width={16} height={16} /> Add next leg{last && ` from ${cityFor(last.arrival)}`}
+            </button>
+          )}
+        </div>
       )}
     </article>
   );

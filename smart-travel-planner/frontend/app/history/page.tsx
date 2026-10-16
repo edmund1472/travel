@@ -5,7 +5,7 @@ import Link from "next/link";
 import SiteHeader from "@/components/SiteHeader";
 import { AlertIcon, ArrowRightIcon, HistoryIcon, PlaneIcon, SearchIcon, TrashIcon } from "@/components/icons";
 import { deleteSearch, listSearches, resultsUrl, type SavedSearch } from "@/lib/api";
-import { cityFor } from "@/lib/airports";
+import { cityFor, citiesFor } from "@/lib/airports";
 import { formatDate, timeAgo } from "@/lib/format";
 
 const durationLabels: Record<string, string> = {
@@ -106,12 +106,12 @@ export default function SearchHistory() {
                     </span>
                     <div className="min-w-0">
                       <p className="flex flex-wrap items-center gap-2 text-lg font-semibold text-slate-900">
-                        {search.homeAirport}
+                        {search.homeAirport.split(",").join(", ")}
                         <ArrowRightIcon width={16} height={16} className="text-slate-400" />
                         {destinations.join(", ")}
                       </p>
                       <p className="truncate text-sm text-slate-500">
-                        {cityFor(search.homeAirport)} to {destinations.map(cityFor).join(", ")}
+                        {citiesFor(search.homeAirport)} to {destinations.map(cityFor).join(", ")}
                       </p>
                     </div>
                   </div>

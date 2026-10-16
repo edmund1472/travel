@@ -6,9 +6,9 @@ import { useSearchParams } from "next/navigation";
 import CompactFlightSearch from "@/components/CompactFlightSearch";
 import FlightCard, { FlightCardSkeleton, type FlightBadge } from "@/components/FlightCard";
 import SiteHeader from "@/components/SiteHeader";
-import { AlertIcon, ArrowRightIcon, PlaneIcon, SlidersIcon } from "@/components/icons";
-import { ApiError, searchFlights, type Flight } from "@/lib/api";
-import { cityFor } from "@/lib/airports";
+import { AlertIcon, ArrowRightIcon, MapIcon, PlaneIcon, SlidersIcon } from "@/components/icons";
+import { ApiError, getItinerary, searchFlights, type Flight, type Itinerary } from "@/lib/api";
+import { cityFor, citiesFor } from "@/lib/airports";
 import { durationMinutes, formatDate, formatPrice, formatShortDate } from "@/lib/format";
 
 type SortOption = "best" | "price" | "duration";
@@ -65,6 +65,15 @@ function FlightResults() {
   const tripDuration = searchParams.get("tripDuration") ?? "";
   const allowLayovers = searchParams.get("allowLayovers") !== "false";
   const destinations = useMemo(() => destinationsParam.split(",").filter(Boolean), [destinationsParam]);
+  const origins = useMemo(() => homeAirport.split(",").filter(Boolean), [homeAirport]);
+  const itineraryId = Number(searchParams.get("itinerary")) || undefined;
+  const [itinerary, setItinerary] = useState<Itinerary | null>(null);
+
+  // Planning the next leg of a trip: show which itinerary the picked flight is for.
+  useEffect(() => {
+    if (!itineraryId) return;
+    getItinerary(itineraryId).then(setItinerary).catch(() => setItinerary(null));
+  }, [itineraryId]);
 
   const [flights, setFlights] = useState<Flight[]>([]);
   const [failed, setFailed] = useState<string[]>([]);
@@ -77,6 +86,7 @@ function FlightResults() {
   const [airlines, setAirlines] = useState<string[]>([]);
   const [windows, setWindows] = useState<string[]>([]);
   const [destinationFilter, setDestinationFilter] = useState<string>("all");
+  const [originFilter, setOriginFilter] = useState<string>("all");
   const [filtersOpen, setFiltersOpen] = useState(false);
 
   useEffect(() => {
@@ -118,6 +128,7 @@ function FlightResults() {
       setAirlines([]);
       setWindows([]);
       setDestinationFilter("all");
+      setOriginFilter("all");
       setLoading(false);
     }
 
@@ -132,6 +143,8 @@ function FlightResults() {
     () => (flights.length ? Math.min(...flights.filter((f) => f.price > 0).map((f) => Math.floor(f.price))) : 0),
     [flights]
   );
+  // Actual airports flown from (a metro code like NYC turns into JFK, EWR, LGA).
+  const departureAirports = useMemo(() => [...new Set(flights.map((f) => f.departure))].sort(), [flights]);
   const allAirlines = useMemo(() => {
     const counts = new Map<string, number>();
     flights.forEach((f) => counts.set(f.airline, (counts.get(f.airline) ?? 0) + 1));
@@ -171,6 +184,7 @@ function FlightResults() {
     const limit = maxPrice ?? priceCeiling;
     const list = flights.filter((f) => {
       if (destinationFilter !== "all" && f.arrival !== destinationFilter) return false;
+      if (originFilter !== "all" && f.departure !== originFilter) return false;
       if (stops !== "any" && f.stops > Number(stops)) return false;
       if (f.price > limit) return false;
       if (airlines.length && !airlines.includes(f.airline)) return false;
@@ -186,14 +200,15 @@ function FlightResults() {
     else if (sortBy === "duration") list.sort((a, b) => durationMinutes(a.duration) - durationMinutes(b.duration));
     else list.sort((a, b) => scores.get(a)! - scores.get(b)!);
     return list;
-  }, [flights, destinationFilter, stops, maxPrice, priceCeiling, airlines, windows, sortBy, scores]);
+  }, [flights, destinationFilter, originFilter, stops, maxPrice, priceCeiling, airlines, windows, sortBy, scores]);
 
   const activeFilterCount =
     (stops !== "any" ? 1 : 0) +
     (maxPrice !== null && maxPrice < priceCeiling ? 1 : 0) +
     (airlines.length ? 1 : 0) +
     (windows.length ? 1 : 0) +
-    (destinationFilter !== "all" ? 1 : 0);
+    (destinationFilter !== "all" ? 1 : 0) +
+    (originFilter !== "all" ? 1 : 0);
 
   const resetFilters = () => {
     setStops("any");
@@ -201,6 +216,7 @@ function FlightResults() {
     setAirlines([]);
     setWindows([]);
     setDestinationFilter("all");
+    setOriginFilter("all");
   };
 
   const toggle = (list: string[], value: string) =>
@@ -219,8 +235,9 @@ function FlightResults() {
         <div className="mx-auto max-w-7xl px-4 pb-5 sm:px-6 lg:px-8">
           <CompactFlightSearch
             key={searchParams.toString()}
+            itineraryId={itineraryId}
             initial={{
-              homeAirport,
+              origins,
               destinations,
               departDate,
               returnDate,
@@ -232,11 +249,23 @@ function FlightResults() {
       </div>
 
       <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+        {itinerary && (
+          <div className="mb-6 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-indigo-600 px-5 py-3 text-sm text-white">
+            <span className="flex items-center gap-2">
+              <MapIcon width={16} height={16} />
+              Picking the next leg for <span className="font-semibold">{itinerary.name}</span> · select a flight to add it
+            </span>
+            <Link href="/itineraries" className="font-semibold text-indigo-100 hover:text-white">
+              Back to itineraries
+            </Link>
+          </div>
+        )}
+
         {/* Route heading */}
         <div className="mb-6 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <h1 className="flex flex-wrap items-center gap-x-3 gap-y-1 text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">
-              {cityFor(homeAirport) || homeAirport}
+              {citiesFor(homeAirport) || homeAirport}
               <ArrowRightIcon className="text-slate-400" />
               {destinations.map(cityFor).join(", ")}
             </h1>
@@ -290,6 +319,18 @@ function FlightResults() {
                     </button>
                   )}
                 </div>
+
+                {departureAirports.length > 1 && (
+                  <FilterGroup title="From">
+                    <div className="flex flex-wrap gap-2">
+                      {["all", ...departureAirports].map((d) => (
+                        <Chip key={d} active={originFilter === d} onClick={() => setOriginFilter(d)}>
+                          {d === "all" ? "All" : d}
+                        </Chip>
+                      ))}
+                    </div>
+                  </FilterGroup>
+                )}
 
                 {destinations.length > 1 && (
                   <FilterGroup title="Destination">
@@ -451,7 +492,7 @@ function FlightResults() {
                   </div>
                 ) : (
                   filtered.map((flight, i) => (
-                    <FlightCard key={`${flight.id}-${flight.departureTime}-${i}`} flight={flight} badges={badgeMap.get(flight)} />
+                    <FlightCard key={`${flight.id}-${flight.departureTime}-${i}`} flight={flight} badges={badgeMap.get(flight)} itineraryId={itineraryId} />
                   ))
                 )}
               </div>

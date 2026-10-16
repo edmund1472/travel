@@ -83,3 +83,8 @@ export function searchAirports(term: string, exclude: string[] = []) {
 export function cityFor(code: string) {
   return findAirport(code)?.city ?? code;
 }
+
+/** "JFK,EWR,BOS" -> "New York, Newark, Boston" (each city once). */
+export function citiesFor(codes: string) {
+  return [...new Set(codes.split(",").filter(Boolean).map(cityFor))].join(", ");
+}

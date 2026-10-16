@@ -27,8 +27,10 @@ export function rememberFlight(flight: Flight) {
   }
 }
 
-export function flightUrl(flight: Flight) {
-  return `/flight?id=${encodeURIComponent(flight.id)}`;
+export function flightUrl(flight: Flight, itineraryId?: number) {
+  const params = new URLSearchParams({ id: flight.id });
+  if (itineraryId) params.set("itinerary", String(itineraryId));
+  return `/flight?${params.toString()}`;
 }
 
 /** Raw stored JSON, for useSyncExternalStore (a string snapshot is stable between renders; a parsed object isn't). */

@@ -14,7 +14,16 @@ const badgeStyles: Record<FlightBadge, { label: string; className: string }> = {
   fastest: { label: "Fastest", className: "bg-amber-100 text-amber-800" },
 };
 
-export default function FlightCard({ flight, badges = [] }: { flight: Flight; badges?: FlightBadge[] }) {
+export default function FlightCard({
+  flight,
+  badges = [],
+  itineraryId,
+}: {
+  flight: Flight;
+  badges?: FlightBadge[];
+  /** Set while picking the next leg of an itinerary, so the details page knows where to add it. */
+  itineraryId?: number;
+}) {
   const plusDays = dayOffset(flight.departureTime, flight.arrivalTime);
   const highlighted = badges.includes("best");
 
@@ -98,7 +107,7 @@ export default function FlightCard({ flight, badges = [] }: { flight: Flight; ba
             <p className="text-xs text-slate-500">one way</p>
           </div>
           <Link
-            href={flightUrl(flight)}
+            href={flightUrl(flight, itineraryId)}
             onClick={() => rememberFlight(flight)}
             className="rounded-xl bg-slate-900 px-5 py-2 text-sm font-semibold text-white transition hover:bg-indigo-600"
           >

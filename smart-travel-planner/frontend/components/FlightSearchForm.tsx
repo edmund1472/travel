@@ -9,7 +9,7 @@ import DatePicker from "./DatePicker";
 import { AlertIcon, LandingIcon, SearchIcon, SwapIcon, TakeoffIcon } from "./icons";
 
 export interface SearchValues {
-  homeAirport: string;
+  origins: string[];
   destinations: string[];
   departDate: string;
   returnDate: string;
@@ -26,8 +26,11 @@ const tripDurations = [
   { id: "custom", label: "Custom", days: 0 },
 ];
 
+/** Matches the backend limit; SerpAPI searches all origins in one request. */
+export const MAX_ORIGINS = 5;
+
 const empty: SearchValues = {
-  homeAirport: "",
+  origins: [],
   destinations: [],
   departDate: "",
   returnDate: "",
@@ -40,9 +43,11 @@ interface FlightSearchFormProps {
   initial?: Partial<SearchValues>;
   variant?: "hero" | "compact";
   onSaved?: () => void;
+  /** When planning the next leg of an itinerary, carried through to the results page. */
+  itineraryId?: number;
 }
 
-export default function FlightSearchForm({ initial, variant = "hero", onSaved }: FlightSearchFormProps) {
+export default function FlightSearchForm({ initial, variant = "hero", onSaved, itineraryId }: FlightSearchFormProps) {
   const router = useRouter();
   const compact = variant === "compact";
   const [values, setValues] = useState<SearchValues>({ ...empty, ...initial });
@@ -72,23 +77,18 @@ export default function FlightSearchForm({ initial, variant = "hero", onSaved }:
       return { ...v, tripDuration, returnDate: tripDuration ? returnFor(v.departDate, tripDuration, v.customDays) : v.returnDate };
     });
 
-  const swap = () =>
-    setValues((v) =>
-      v.destinations.length === 1 && v.homeAirport
-        ? { ...v, homeAirport: v.destinations[0], destinations: [v.homeAirport] }
-        : v
-    );
+  const swap = () => setValues((v) => ({ ...v, origins: v.destinations, destinations: v.origins }));
 
   const handleSearch = async (event: FormEvent) => {
     event.preventDefault();
-    if (!values.homeAirport) return setError("Choose where you're flying from.");
+    if (values.origins.length === 0) return setError("Choose where you're flying from.");
     if (values.destinations.length === 0) return setError("Add at least one destination.");
     if (!values.departDate) return setError("Pick a departure date.");
     setError("");
     setIsSubmitting(true);
 
     const search: NewSearch = {
-      homeAirport: values.homeAirport,
+      homeAirport: values.origins.join(","),
       destinations: values.destinations.join(","),
       departDate: values.departDate,
       returnDate: values.returnDate || null,
@@ -105,11 +105,11 @@ export default function FlightSearchForm({ initial, variant = "hero", onSaved }:
       console.error(err);
     }
 
-    router.push(resultsUrl(search));
+    router.push(resultsUrl(search, itineraryId));
     setIsSubmitting(false);
   };
 
-  const canSwap = values.destinations.length === 1 && !!values.homeAirport;
+  const canSwap = values.origins.length > 0 && values.destinations.length > 0;
 
   return (
     <form
@@ -123,12 +123,14 @@ export default function FlightSearchForm({ initial, variant = "hero", onSaved }:
       <div className={`grid gap-2 ${compact ? "lg:grid-cols-[1fr_1.3fr_0.9fr_0.9fr_auto]" : "md:grid-cols-2 lg:grid-cols-[1fr_1.3fr_0.9fr_0.9fr]"}`}>
         <div className="relative">
           <AirportInput
-            label="From"
+            label={values.origins.length > 1 ? `From · ${values.origins.length} airports` : "From"}
             icon={<TakeoffIcon width={18} height={18} />}
             placeholder="City or airport"
-            value={values.homeAirport ? [values.homeAirport] : []}
-            onChange={(codes) => set("homeAirport", codes[0] ?? "")}
+            value={values.origins}
+            onChange={(codes) => set("origins", codes)}
             exclude={values.destinations}
+            multiple
+            max={MAX_ORIGINS}
             compact={compact}
           />
           <button
@@ -147,7 +149,7 @@ export default function FlightSearchForm({ initial, variant = "hero", onSaved }:
           placeholder="Where to? Add several"
           value={values.destinations}
           onChange={(codes) => set("destinations", codes)}
-          exclude={values.homeAirport ? [values.homeAirport] : []}
+          exclude={values.origins}
           multiple
           compact={compact}
         />

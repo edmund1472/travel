@@ -14,6 +14,8 @@ interface AirportInputProps {
   onChange: (codes: string[]) => void;
   multiple?: boolean;
   exclude?: string[];
+  /** Most codes a multi-select field accepts. */
+  max?: number;
   compact?: boolean;
 }
 
@@ -25,6 +27,7 @@ export default function AirportInput({
   onChange,
   multiple = false,
   exclude = [],
+  max = Infinity,
   compact = false,
 }: AirportInputProps) {
   const id = useId();
@@ -61,6 +64,7 @@ export default function AirportInput({
   const remove = (code: string) => onChange(value.filter((c) => c !== code));
 
   const showSelectedAsText = !multiple && value.length === 1 && !open;
+  const full = multiple && value.length >= max;
 
   return (
     <div ref={wrapperRef} className="relative">
@@ -116,7 +120,8 @@ export default function AirportInput({
               role="combobox"
               aria-expanded={open && options.length > 0}
               aria-controls={`${id}-list`}
-              placeholder={multiple && value.length > 0 ? "Add another" : placeholder}
+              placeholder={full ? `Up to ${max}` : multiple && value.length > 0 ? "Add another" : placeholder}
+              disabled={full}
               value={query}
               onChange={(e) => {
                 setQuery(e.target.value);

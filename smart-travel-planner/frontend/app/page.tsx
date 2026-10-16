@@ -6,7 +6,7 @@ import FlightSearchForm, { type SearchValues } from "@/components/FlightSearchFo
 import SiteHeader from "@/components/SiteHeader";
 import { ArrowRightIcon, ClockIcon, LandingIcon, PlaneIcon, SearchIcon, SlidersIcon } from "@/components/icons";
 import { listSearches, resultsUrl, type SavedSearch } from "@/lib/api";
-import { cityFor } from "@/lib/airports";
+import { cityFor, citiesFor } from "@/lib/airports";
 import { formatDate, timeAgo } from "@/lib/format";
 
 const popular = [
@@ -35,7 +35,7 @@ export default function Home() {
   }, [loadRecent]);
 
   const pickDestination = (code: string) => {
-    setPreset((p) => ({ key: p.key + 1, values: { homeAirport: recent[0]?.homeAirport ?? "", destinations: [code] } }));
+    setPreset((p) => ({ key: p.key + 1, values: { origins: recent[0]?.homeAirport.split(",").filter(Boolean) ?? [], destinations: [code] } }));
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
@@ -111,7 +111,12 @@ export default function Home() {
                     {!search.allowLayovers && <span className="rounded-full bg-emerald-50 px-2 py-0.5 font-medium text-emerald-700">Nonstop</span>}
                   </div>
                   <div className="mt-3 flex items-center gap-3">
-                    <span className="text-xl font-semibold text-slate-900">{search.homeAirport}</span>
+                    <span className="text-xl font-semibold text-slate-900">
+                      {search.homeAirport.split(",")[0]}
+                      {search.homeAirport.includes(",") && (
+                        <span className="ml-1 text-sm font-medium text-slate-400">+{search.homeAirport.split(",").length - 1}</span>
+                      )}
+                    </span>
                     <span className="h-px flex-1 bg-gradient-to-r from-slate-200 via-slate-300 to-slate-200" />
                     <PlaneIcon width={16} height={16} className="rotate-45 text-slate-400 transition group-hover:text-indigo-500" />
                     <span className="h-px flex-1 bg-gradient-to-r from-slate-200 via-slate-300 to-slate-200" />
@@ -123,7 +128,7 @@ export default function Home() {
                     </span>
                   </div>
                   <div className="mt-1 flex justify-between text-xs text-slate-500">
-                    <span>{cityFor(search.homeAirport)}</span>
+                    <span>{citiesFor(search.homeAirport)}</span>
                     <span>{search.destinations.split(",").map(cityFor).join(", ")}</span>
                   </div>
                   <p className="mt-4 border-t border-slate-100 pt-3 text-sm text-slate-600">

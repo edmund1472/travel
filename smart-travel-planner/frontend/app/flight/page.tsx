@@ -41,7 +41,9 @@ const subscribe = (onChange: () => void) => {
 
 function FlightDetails() {
   const router = useRouter();
-  const id = useSearchParams().get("id") ?? "";
+  const searchParams = useSearchParams();
+  const id = searchParams.get("id") ?? "";
+  const itineraryId = Number(searchParams.get("itinerary")) || undefined;
   const snapshot = useSyncExternalStore(subscribe, storedFlightsSnapshot, () => undefined);
   const flight = useMemo(() => (snapshot === undefined ? undefined : flightFromSnapshot(snapshot, id)), [snapshot, id]);
 
@@ -139,7 +141,7 @@ function FlightDetails() {
             </a>
           </section>
 
-          <AddToItinerary flight={flight} />
+          <AddToItinerary flight={flight} targetId={itineraryId} />
 
           <Emissions flight={flight} />
         </aside>

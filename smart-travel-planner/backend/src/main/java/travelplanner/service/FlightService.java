@@ -26,6 +26,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 @Service
 public class FlightService {
@@ -51,9 +52,14 @@ public class FlightService {
             "ROM", "FCO,CIA"
     );
 
-    private static String toAirportIds(String code) {
-        String upper = code.trim().toUpperCase();
-        return METRO_AREAS.getOrDefault(upper, upper);
+    /** "NYC,BOS" -> "JFK,EWR,LGA,BOS": expands metro codes and drops duplicates. */
+    private static String toAirportIds(String codes) {
+        return Arrays.stream(codes.split(","))
+                .map(code -> code.trim().toUpperCase())
+                .filter(code -> !code.isEmpty())
+                .flatMap(code -> Arrays.stream(METRO_AREAS.getOrDefault(code, code).split(",")))
+                .distinct()
+                .collect(Collectors.joining(","));
     }
 
     private final RestClient restClient;
@@ -79,13 +85,18 @@ public class FlightService {
             LocalDate date
     ) {
 
-        // Also catches overlaps like NYC -> JFK, since NYC expands to JFK,EWR,LGA.
+        // With several origins, one may also be the destination (JFK,LAX -> LAX). Drop it rather
+        // than fail the whole search; only reject when nothing is left. Expanding first also
+        // catches metro overlaps like NYC -> JFK.
         List<String> arrivalAirports = List.of(toAirportIds(arrival).split(","));
-        if (Arrays.stream(toAirportIds(departure).split(",")).anyMatch(arrivalAirports::contains)) {
-            throw new InvalidSearchException("Departure and arrival airports must be different.");
+        String origins = Arrays.stream(toAirportIds(departure).split(","))
+                .filter(airport -> !arrivalAirports.contains(airport))
+                .collect(Collectors.joining(","));
+        if (origins.isEmpty()) {
+            throw new InvalidSearchException("You can't fly from and to the same airport.");
         }
 
-        String response = fetchFromSerpApi(departure, arrival, date);
+        String response = fetchFromSerpApi(origins, arrival, date);
 
         JsonNode root;
         try {

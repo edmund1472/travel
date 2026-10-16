@@ -22,6 +22,12 @@ public class FlightSearchController {
     private static final String AIRPORT_CODE = "^[A-Za-z]{3}$";
     private static final String AIRPORT_CODE_MESSAGE = "must be a 3-letter airport code";
 
+    // Departure accepts several airports ("JFK,EWR,BOS"); SerpAPI searches them all in one call.
+    private static final int MAX_ORIGINS = 5;
+    private static final String AIRPORT_CODE_LIST = "^[A-Za-z]{3}(,[A-Za-z]{3}){0," + (MAX_ORIGINS - 1) + "}$";
+    private static final String AIRPORT_CODE_LIST_MESSAGE =
+            "must be up to " + MAX_ORIGINS + " comma-separated 3-letter airport codes";
+
     private final FlightService flightService;
 
     public FlightSearchController(FlightService flightService) {
@@ -33,7 +39,7 @@ public class FlightSearchController {
             produces = MediaType.APPLICATION_JSON_VALUE
     )
     public List<FlightResult> searchFlights(
-            @RequestParam @NotBlank @Pattern(regexp = AIRPORT_CODE, message = AIRPORT_CODE_MESSAGE) String departure,
+            @RequestParam @NotBlank @Pattern(regexp = AIRPORT_CODE_LIST, message = AIRPORT_CODE_LIST_MESSAGE) String departure,
             @RequestParam @NotBlank @Pattern(regexp = AIRPORT_CODE, message = AIRPORT_CODE_MESSAGE) String arrival,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
             @FutureOrPresent(message = "can't be in the past") LocalDate date

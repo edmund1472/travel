@@ -11,17 +11,23 @@ import {
   type Itinerary,
 } from "@/lib/api";
 import { formatPrice } from "@/lib/format";
+import NextLegForm from "./NextLegForm";
 import { AlertIcon, CheckIcon, MapIcon, PlusIcon } from "./icons";
 
 const errorMessage = (err: unknown, fallback: string) => (err instanceof ApiError ? err.message : fallback);
 
-/** Lists the user's itineraries with an "Add" button each, plus a quick "create and add" form. */
-export default function AddToItinerary({ flight }: { flight: Flight }) {
+/**
+ * Lists the user's itineraries with an "Add" button each, plus a quick "create and add" form.
+ * After adding, offers to search for the trip's next leg starting where this flight lands.
+ */
+export default function AddToItinerary({ flight, targetId }: { flight: Flight; /** Itinerary being planned, listed first. */ targetId?: number }) {
   const [itineraries, setItineraries] = useState<Itinerary[]>([]);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<number | "new" | null>(null);
   const [newName, setNewName] = useState("");
   const [error, setError] = useState("");
+  const [addedTo, setAddedTo] = useState<Itinerary | null>(null);
+  const [planningNext, setPlanningNext] = useState(false);
 
   useEffect(() => {
     listItineraries()
@@ -30,6 +36,9 @@ export default function AddToItinerary({ flight }: { flight: Flight }) {
       .finally(() => setLoading(false));
   }, []);
 
+  // The itinerary being planned goes to the top of the list.
+  const ordered = targetId ? [...itineraries].sort((a, b) => Number(b.id === targetId) - Number(a.id === targetId)) : itineraries;
+
   const replace = (updated: Itinerary) =>
     setItineraries((list) => (list.some((i) => i.id === updated.id) ? list.map((i) => (i.id === updated.id ? updated : i)) : [updated, ...list]));
 
@@ -37,7 +46,9 @@ export default function AddToItinerary({ flight }: { flight: Flight }) {
     setBusyId(itinerary.id);
     setError("");
     try {
-      replace(await addFlightToItinerary(itinerary.id, flight));
+      const updated = await addFlightToItinerary(itinerary.id, flight);
+      replace(updated);
+      setAddedTo(updated);
     } catch (err) {
       setError(errorMessage(err, "Couldn't add the flight. Please try again."));
     } finally {
@@ -53,7 +64,9 @@ export default function AddToItinerary({ flight }: { flight: Flight }) {
     setError("");
     try {
       const created = await createItinerary(name);
-      replace(await addFlightToItinerary(created.id, flight));
+      const updated = await addFlightToItinerary(created.id, flight);
+      replace(updated);
+      setAddedTo(updated);
       setNewName("");
     } catch (err) {
       setError(errorMessage(err, "Couldn't create the itinerary. Please try again."));
@@ -80,15 +93,54 @@ export default function AddToItinerary({ flight }: { flight: Flight }) {
         </p>
       )}
 
+      {addedTo && (
+        <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 p-3">
+          <p className="flex items-center gap-2 text-sm font-medium text-emerald-800">
+            <CheckIcon width={16} height={16} /> Added to {addedTo.name}
+          </p>
+          {planningNext ? (
+            <div className="mt-3">
+              <NextLegForm
+                itinerary={addedTo}
+                from={[flight.arrival]}
+                date={flight.arrivalTime.split(" ")[0]}
+                onCancel={() => setPlanningNext(false)}
+              />
+            </div>
+          ) : (
+            <div className="mt-2 flex gap-2">
+              <button
+                type="button"
+                onClick={() => setPlanningNext(true)}
+                className="inline-flex items-center gap-1 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-600"
+              >
+                <PlusIcon width={14} height={14} /> Plan the next leg
+              </button>
+              <Link href="/itineraries" className="rounded-lg px-3 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100">
+                View itinerary
+              </Link>
+            </div>
+          )}
+        </div>
+      )}
+
       <ul className="mt-4 space-y-2">
         {loading
           ? [0, 1].map((i) => <li key={i} className="h-14 animate-pulse rounded-xl bg-slate-100" />)
-          : itineraries.map((itinerary) => {
+          : ordered.map((itinerary) => {
               const added = itinerary.flights.some((f) => f.flight.id === flight.id);
               const total = itinerary.flights.reduce((sum, f) => sum + f.flight.price, 0);
               return (
-                <li key={itinerary.id} className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 px-3 py-2.5">
+                <li
+                  key={itinerary.id}
+                  className={`flex items-center justify-between gap-3 rounded-xl border px-3 py-2.5 ${
+                    itinerary.id === targetId ? "border-indigo-300 bg-indigo-50/60" : "border-slate-200"
+                  }`}
+                >
                   <div className="min-w-0">
+                    {itinerary.id === targetId && (
+                      <p className="text-[11px] font-semibold uppercase tracking-wider text-indigo-600">Planning this trip</p>
+                    )}
                     <p className="truncate text-sm font-semibold text-slate-900">{itinerary.name}</p>
                     <p className="text-xs text-slate-500">
                       {itinerary.flights.length} flight{itinerary.flights.length === 1 ? "" : "s"}
