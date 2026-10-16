@@ -7,7 +7,7 @@ import CompactFlightSearch from "@/components/CompactFlightSearch";
 import FlightCard, { FlightCardSkeleton, type FlightBadge } from "@/components/FlightCard";
 import SiteHeader from "@/components/SiteHeader";
 import { AlertIcon, ArrowRightIcon, PlaneIcon, SlidersIcon } from "@/components/icons";
-import { searchFlights, type Flight } from "@/lib/api";
+import { ApiError, searchFlights, type Flight } from "@/lib/api";
 import { cityFor } from "@/lib/airports";
 import { durationMinutes, formatDate, formatPrice, formatShortDate } from "@/lib/format";
 
@@ -23,6 +23,12 @@ const timeWindows = [
 
 function departureHour(flight: Flight) {
   return Number(flight.departureTime.split(" ")[1]?.split(":")[0] ?? 0);
+}
+
+/** A failed fetch() never got a response (backend down); an ApiError carries the backend's own message. */
+function searchErrorMessage(reason: unknown) {
+  if (reason instanceof ApiError) return reason.message;
+  return "We couldn't reach the flight search service. Make sure the backend is running on port 8081.";
 }
 
 export default function ResultsPage() {
@@ -92,13 +98,17 @@ function FlightResults() {
 
       const merged: Flight[] = [];
       const failedDestinations: string[] = [];
+      const reasons: unknown[] = [];
       settled.forEach((result, i) => {
         if (result.status === "fulfilled") merged.push(...result.value);
-        else failedDestinations.push(destinations[i]);
+        else {
+          failedDestinations.push(destinations[i]);
+          reasons.push(result.reason);
+        }
       });
 
       if (failedDestinations.length === destinations.length) {
-        setError("We couldn't reach the flight search service. Make sure the backend is running on port 8081.");
+        setError(searchErrorMessage(reasons[0]));
       }
       setFlights(merged);
       setFailed(failedDestinations);

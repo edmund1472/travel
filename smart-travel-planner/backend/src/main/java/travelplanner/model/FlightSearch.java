@@ -7,6 +7,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
+import jakarta.validation.constraints.NotBlank;
 import java.time.LocalDateTime;
 
 @Entity
@@ -17,12 +18,15 @@ public class FlightSearch {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @NotBlank
     @Column(nullable = false)
     private String homeAirport;
 
+    @NotBlank
     @Column(nullable = false)
     private String destinations;
 
+    @NotBlank
     @Column(nullable = false)
     private String departDate;
 

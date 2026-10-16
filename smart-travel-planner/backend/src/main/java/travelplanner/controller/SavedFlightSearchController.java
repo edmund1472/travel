@@ -1,5 +1,6 @@
 package travelplanner.controller;
 
+import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import travelplanner.model.FlightSearch;
@@ -23,7 +24,7 @@ public class SavedFlightSearchController {
     }
 
     @PostMapping
-    public FlightSearch createSearch(@RequestBody FlightSearch flightSearch) {
+    public FlightSearch createSearch(@Valid @RequestBody FlightSearch flightSearch) {
         return flightSearchRepository.save(flightSearch);
     }
 

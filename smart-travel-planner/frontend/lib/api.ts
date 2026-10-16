@@ -27,10 +27,36 @@ export interface SavedSearch {
 
 export type NewSearch = Omit<SavedSearch, "id" | "createdAt">;
 
+/** Error returned by the backend, carrying its HTTP status and user-facing message. */
+export class ApiError extends Error {
+  constructor(
+    public readonly status: number,
+    message: string,
+    /** Per-field validation messages, e.g. `{ date: ["can't be in the past"] }`. */
+    public readonly fieldErrors: Record<string, string[]> = {}
+  ) {
+    super(message);
+    this.name = "ApiError";
+  }
+}
+
+/** Reads the backend's problem-detail body ({ detail, errors }) into an ApiError. */
+async function toApiError(response: Response, fallback: string): Promise<ApiError> {
+  try {
+    const body = await response.json();
+    const fieldErrors: Record<string, string[]> = body.errors ?? {};
+    const fieldMessages = Object.entries(fieldErrors).map(([field, msgs]) => `${field} ${msgs.join(", ")}`);
+    const message = fieldMessages.length ? fieldMessages.join("; ") : body.detail;
+    return new ApiError(response.status, message || fallback, fieldErrors);
+  } catch {
+    return new ApiError(response.status, fallback);
+  }
+}
+
 export async function searchFlights(departure: string, arrival: string, date: string): Promise<Flight[]> {
   const params = new URLSearchParams({ departure, arrival, date });
   const response = await fetch(`${API_BASE}/api/flights/search?${params.toString()}`);
-  if (!response.ok) throw new Error(`Flight search failed (${response.status})`);
+  if (!response.ok) throw await toApiError(response, `Flight search failed (${response.status})`);
   return response.json();
 }
 
@@ -47,7 +73,7 @@ export async function saveSearch(search: NewSearch): Promise<SavedSearch> {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(search),
   });
-  if (!response.ok) throw new Error("Search could not be saved");
+  if (!response.ok) throw await toApiError(response, "Search could not be saved");
   return response.json();
 }
 
