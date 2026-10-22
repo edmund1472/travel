@@ -5,5 +5,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import travelplanner.model.FlightSearch;
 
 public interface FlightSearchRepository extends JpaRepository<FlightSearch, Long> {
-    List<FlightSearch> findTop6ByOrderByCreatedAtDesc();
+    List<FlightSearch> findByOwnerIdOrderByCreatedAtDesc(Long ownerId);
+
+    List<FlightSearch> findByOwnerIsNullOrderByCreatedAtDesc();
 }
