@@ -24,10 +24,11 @@ if [ ! -f ~/skyward/.env ]; then
   cat > ~/skyward/.env <<EOF
 # Secrets for docker compose. Keep this file only on the server.
 DB_PASSWORD=$(openssl rand -hex 24)
+JWT_SECRET=$(openssl rand -base64 32)
 SERPAPI_API_KEY=paste-your-serpapi-key-here
 EOF
   chmod 600 ~/skyward/.env
-  echo "Created ~/skyward/.env with a random DB password. Edit it to add your SerpAPI key:"
+  echo "Created ~/skyward/.env with a random DB password and login-token secret. Edit it to add your SerpAPI key:"
   echo "  nano ~/skyward/.env"
 fi
 

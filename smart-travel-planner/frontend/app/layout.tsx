@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
+import { AuthProvider } from "@/components/AuthProvider";
 import { ChatProvider } from "@/components/chat/ChatProvider";
 import ChatWidget from "@/components/chat/ChatWidget";
 
@@ -30,10 +31,12 @@ export default function RootLayout({
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
-        <ChatProvider>
-          {children}
-          <ChatWidget />
-        </ChatProvider>
+        <AuthProvider>
+          <ChatProvider>
+            {children}
+            <ChatWidget />
+          </ChatProvider>
+        </AuthProvider>
       </body>
     </html>
   );

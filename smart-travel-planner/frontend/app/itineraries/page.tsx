@@ -64,7 +64,7 @@ export default function ItinerariesPage() {
   useEffect(() => {
     listItineraries()
       .then(setItineraries)
-      .catch((err) => setError(errorMessage(err, "Couldn't load your itineraries. Is the backend running on port 8081?")))
+      .catch((err) => setError(errorMessage(err, "Couldn't load your itineraries. Please try again.")))
       .finally(() => setLoading(false));
   }, []);
 

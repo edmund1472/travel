@@ -29,6 +29,8 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/travelplanner
       DB_PASSWORD: ${DB_PASSWORD}
       SERPAPI_API_KEY: ${SERPAPI_API_KEY:?Set SERPAPI_API_KEY in .env}
+      # Signs login tokens; keep it stable so users stay signed in across deploys.
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env (openssl rand -base64 32)}
       SPRING_JPA_SHOW_SQL: "false"
     ports:
       - "8081:8081"

@@ -27,7 +27,7 @@ export default function SearchHistory() {
       .then(setSearches)
       .catch((err) => {
         console.error(err);
-        setError("Couldn't load your search history. Is the backend running on port 8081?");
+        setError("Couldn't load your search history. Please try again.");
       })
       .finally(() => setLoading(false));
   }, []);

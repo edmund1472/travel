@@ -4,6 +4,7 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
@@ -84,6 +85,11 @@ public class FlightService {
             String arrival,
             LocalDate date
     ) {
+
+        if (apiKey == null || apiKey.isBlank()) {
+            log.error("SERPAPI_API_KEY is not set; flight search is unavailable");
+            throw new UpstreamServiceException("Flight search isn't configured on the server yet.");
+        }
 
         // With several origins, one may also be the destination (JFK,LAX -> LAX). Drop it rather
         // than fail the whole search; only reject when nothing is left. Expanding first also

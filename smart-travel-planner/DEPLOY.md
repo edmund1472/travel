@@ -5,7 +5,7 @@
                        │  /backend/* proxied server-side
                        ▼
                  AWS EC2 (Docker Compose)
-                   ├─ Spring Boot API :8081 ──▶ SerpAPI (Google Flights)
+                   ├─ Spring Boot API :8081 (JWT login) ──▶ SerpAPI (Google Flights)
                    └─ Postgres 17
  GitHub push to main ─▶ GitHub Actions: build image → GHCR → SSH deploy to EC2
 ```
@@ -101,7 +101,7 @@ The assistant uses `gemini-3.6-flash` and switches to `gemini-3.5-flash-lite` wh
 cp smart-travel-planner/frontend/.env.example smart-travel-planner/frontend/.env.local   # then add your Gemini key
 ```
 
-Run the backend (`./mvnw spring-boot:run` in `backend/`) and `npm run dev` in `frontend/` as before. To run the backend stack the way production does instead, create `smart-travel-planner/.env` with `DB_PASSWORD` and `SERPAPI_API_KEY`, then:
+Run the backend (`./mvnw spring-boot:run` in `backend/`) and `npm run dev` in `frontend/` as before. To run the backend stack the way production does instead, create `smart-travel-planner/.env` with `DB_PASSWORD`, `SERPAPI_API_KEY` and `JWT_SECRET` (`openssl rand -base64 32`), then:
 
 ```bash
 docker compose -f smart-travel-planner/docker-compose.yml up --build

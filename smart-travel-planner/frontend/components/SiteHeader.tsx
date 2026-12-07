@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useAuth } from "./AuthProvider";
 import { HistoryIcon, MapIcon, PlaneIcon, SearchIcon, SparklesIcon } from "./icons";
 
 const links = [
@@ -14,6 +15,7 @@ const links = [
 export default function SiteHeader({ variant = "light" }: { variant?: "light" | "dark" }) {
   const pathname = usePathname();
   const dark = variant === "dark";
+  const { state, signOut } = useAuth();
 
   return (
     <header className="relative z-30">
@@ -50,6 +52,35 @@ export default function SiteHeader({ variant = "light" }: { variant?: "light" | 
               </Link>
             );
           })}
+          <span className={`mx-1 h-5 w-px ${dark ? "bg-white/15" : "bg-slate-200"}`} />
+          {state.status === "signedIn" ? (
+            <>
+              <span
+                title={state.user.email}
+                className={`hidden max-w-[12rem] truncate text-sm sm:inline ${dark ? "text-white/70" : "text-slate-500"}`}
+              >
+                {state.user.email}
+              </span>
+              <button
+                type="button"
+                onClick={signOut}
+                className={`rounded-full px-3 py-2 text-sm font-medium transition ${
+                  dark ? "text-white/70 hover:bg-white/10 hover:text-white" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                }`}
+              >
+                Sign out
+              </button>
+            </>
+          ) : (
+            <Link
+              href="/login"
+              className={`rounded-full px-4 py-2 text-sm font-medium transition ${
+                dark ? "bg-white text-slate-900 hover:bg-white/90" : "bg-indigo-600 text-white hover:bg-indigo-700"
+              }`}
+            >
+              Sign in
+            </Link>
+          )}
         </nav>
       </div>
     </header>

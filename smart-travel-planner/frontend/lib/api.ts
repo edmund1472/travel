@@ -1,3 +1,5 @@
+import { clearSession, sessionToken, type SessionUser } from "./session";
+
 /** Same-origin proxy to the Spring Boot API (see the rewrite in next.config.ts). */
 export const API_BASE = "/backend";
 
@@ -96,29 +98,82 @@ async function toApiError(response: Response, fallback: string): Promise<ApiErro
     const body = await response.json();
     const fieldErrors: Record<string, string[]> = body.errors ?? {};
     const fieldMessages = Object.entries(fieldErrors).map(([field, msgs]) => `${field} ${msgs.join(", ")}`);
-    const message = fieldMessages.length ? fieldMessages.join("; ") : body.detail;
+    const message = fieldMessages.length ? fieldMessages.join("; ") : body.detail ?? body.error;
     return new ApiError(response.status, message || fallback, fieldErrors);
   } catch {
     return new ApiError(response.status, fallback);
   }
 }
 
+/**
+ * fetch() for our API: attaches the login token (if any) as "Authorization: Bearer <token>".
+ * If the backend says the token is no longer valid, the session is cleared and the user is
+ * sent back to the login page. A network failure becomes ApiError with status 0.
+ */
+async function apiFetch(path: string, init: RequestInit = {}) {
+  const token = sessionToken();
+  const headers = new Headers(init.headers);
+  if (token) headers.set("Authorization", `Bearer ${token}`);
+
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE}${path}`, { ...init, headers });
+  } catch {
+    throw new ApiError(0, "We couldn't reach the server. Please try again in a moment.");
+  }
+  if (response.status === 401 && token) {
+    clearSession();
+    window.location.assign("/login?expired=1");
+  }
+  return response;
+}
+
+export interface AuthResult {
+  token: string;
+  user: SessionUser;
+}
+
+async function authRequest(path: "login" | "register", email: string, password: string): Promise<AuthResult> {
+  const response = await apiFetch(`/api/auth/${path}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email, password }),
+  });
+  if (!response.ok) throw await toApiError(response, "Something went wrong. Please try again.");
+  return response.json();
+}
+
+export const login = (email: string, password: string) => authRequest("login", email, password);
+export const register = (email: string, password: string) => authRequest("register", email, password);
+
+/** Asks the backend who a token belongs to. Throws ApiError with status 401 if it's no longer valid. */
+export async function fetchMe(token: string): Promise<SessionUser> {
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE}/api/auth/me`, { headers: { Authorization: `Bearer ${token}` } });
+  } catch {
+    throw new ApiError(0, "We couldn't reach the server. Please try again in a moment.");
+  }
+  if (!response.ok) throw await toApiError(response, "Couldn't check your session.");
+  return response.json();
+}
+
 export async function searchFlights(departure: string, arrival: string, date: string): Promise<Flight[]> {
   const params = new URLSearchParams({ departure, arrival, date });
-  const response = await fetch(`${API_BASE}/api/flights/search?${params.toString()}`);
+  const response = await apiFetch(`/api/flights/search?${params.toString()}`);
   if (!response.ok) throw await toApiError(response, `Flight search failed (${response.status})`);
   return response.json();
 }
 
 export async function listSearches(): Promise<SavedSearch[]> {
-  const response = await fetch(`${API_BASE}/api/flight-searches`);
+  const response = await apiFetch("/api/flight-searches");
   if (!response.ok) throw new Error("Unable to load saved searches");
   const data = (await response.json()) as SavedSearch[];
   return data.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
 }
 
 export async function saveSearch(search: NewSearch): Promise<SavedSearch> {
-  const response = await fetch(`${API_BASE}/api/flight-searches`, {
+  const response = await apiFetch("/api/flight-searches", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(search),
@@ -128,7 +183,7 @@ export async function saveSearch(search: NewSearch): Promise<SavedSearch> {
 }
 
 export async function deleteSearch(id: number): Promise<void> {
-  const response = await fetch(`${API_BASE}/api/flight-searches/${id}`, { method: "DELETE" });
+  const response = await apiFetch(`/api/flight-searches/${id}`, { method: "DELETE" });
   if (!response.ok) throw new Error("Failed to delete search");
 }
 
@@ -150,7 +205,7 @@ export function resultsUrl(
 }
 
 async function send<T>(path: string, init: RequestInit, fallback: string): Promise<T> {
-  const response = await fetch(`${API_BASE}${path}`, {
+  const response = await apiFetch(path, {
     ...init,
     headers: init.body ? { "Content-Type": "application/json" } : undefined,
   });
