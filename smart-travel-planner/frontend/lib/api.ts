@@ -1,4 +1,5 @@
-export const API_BASE = "http://localhost:8081";
+/** Same-origin proxy to the Spring Boot API (see the rewrite in next.config.ts). */
+export const API_BASE = "/backend";
 
 export interface FlightSegment {
   airline: string;
