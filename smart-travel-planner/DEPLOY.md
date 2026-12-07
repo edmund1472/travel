@@ -12,6 +12,19 @@
 
 The browser only ever talks to the Vercel site. Vercel forwards `/backend/*` to EC2 over plain HTTP from its own servers, so you don't need a domain or an HTTPS certificate on EC2 to start.
 
+## Current deployment
+
+| Piece | Where |
+| --- | --- |
+| Site | https://skyward-travel-planner.vercel.app (Vercel project `skyward-travel-planner`, root `smart-travel-planner/frontend`) |
+| API server | EC2 `skyward`, t3.micro Ubuntu 24.04, **us-east-2 (Ohio)**, Elastic IP `18.119.148.249`, AWS account "Fresh Deploy" (free plan credits) |
+| SSH | `ssh -i ~/.ssh/skyward_ec2 ubuntu@18.119.148.249` (key created locally and imported to EC2 as `skyward`) |
+| Server secrets | `~/skyward/.env` on the server (DB password, JWT secret, SerpAPI key) |
+| Vercel env | `GEMINI_API_KEY` (secret), `BACKEND_URL=http://18.119.148.249:8081` |
+| GitHub Actions | variable `EC2_HOST`, secret `EC2_SSH_KEY` |
+
+The steps below are how to set this up from scratch.
+
 ## What you need
 
 | Account | Cost | Used for |
@@ -32,7 +45,7 @@ The browser only ever talks to the Vercel site. Vercel forwards `/backend/*` to 
    - Name: `skyward`
    - AMI: **Ubuntu Server 24.04 LTS**
    - Instance type: **t3.micro** (free-plan eligible)
-   - Key pair: *Create new key pair* → `skyward`, RSA, `.pem`. Save the file somewhere safe; you can't download it again.
+   - Key pair: *Create new key pair* → `skyward`, RSA, `.pem`. Save the file somewhere safe; you can't download it again. (Alternatively create one locally with `ssh-keygen -t ed25519 -f ~/.ssh/skyward_ec2` and use EC2 → Key pairs → *Import key pair* with the `.pub` file, which is what the current deployment does.)
    - Network settings → *Edit* → security group rules:
      - SSH, port 22, source **Anywhere** (GitHub Actions deploys over SSH; login is key-only)
      - Custom TCP, port **8081**, source **Anywhere** (Vercel calls the API here)
